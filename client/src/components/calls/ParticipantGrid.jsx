@@ -70,7 +70,7 @@ export default function ParticipantGrid({ call }) {
         avatar: null,
       };
 
-    const stream = remoteStreams[peerId] || (remotePeersListCount === 1 ? remoteStream : null);
+    const stream = remoteStreams[peerId] || (remotePeerIds.size === 1 ? remoteStream : null);
     return {
       id: peerId,
       member: memberObj,

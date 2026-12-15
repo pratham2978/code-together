@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   CheckSquare,
@@ -10,13 +10,21 @@ import {
   ShieldAlert,
   Bell,
   Trash2,
-  ExternalLink
+  ExternalLink,
+  Check,
+  X
 } from 'lucide-react';
 import { useNotificationContext } from '../../context/NotificationContext';
+import { useProjects } from '../../context/ProjectContext';
+import { useToast } from '../../context/ToastContext';
+import { memberService } from '../../services/memberService';
 
 export default function NotificationItem({ notification, compact = false, onClosePanel }) {
   const navigate = useNavigate();
   const { markAsRead, deleteNotification } = useNotificationContext();
+  const { refreshProjects } = useProjects();
+  const { addToast } = useToast();
+  const [inviteStatus, setInviteStatus] = useState(null); // 'loading' | 'accepted' | 'declined'
 
   const notifId = notification.id || notification._id;
   const isRead = Boolean(notification.isRead || notification.read);
@@ -72,6 +80,11 @@ export default function NotificationItem({ notification, compact = false, onClos
   };
 
   const getTargetRoute = () => {
+    const typeUpper = (notification.type || '').toUpperCase();
+    if (typeUpper === 'PROJECT_INVITATION') {
+      return '/app/inbox';
+    }
+
     const projId =
       (notification.project && typeof notification.project === 'object'
         ? notification.project._id || notification.project.id
@@ -93,6 +106,59 @@ export default function NotificationItem({ notification, compact = false, onClos
       return `/app/projects/${projId}/members`;
 
     return `/app/projects/${projId}`;
+  };
+
+  const invitationId = notification.metadata?.invitationId;
+  const isProjectInvite =
+    (notification.type || '').toUpperCase() === 'PROJECT_INVITATION' && Boolean(invitationId);
+
+  const handleAcceptInvite = async (e) => {
+    e.stopPropagation();
+    if (!invitationId || inviteStatus === 'loading') return;
+    setInviteStatus('loading');
+    try {
+      const res = await memberService.acceptInvitation(invitationId);
+      setInviteStatus('accepted');
+      if (!isRead) markAsRead(notifId);
+      if (refreshProjects) await refreshProjects();
+      addToast({
+        title: 'Invitation Accepted!',
+        message: `You joined ${project.name}.`,
+        type: 'success',
+      });
+      if (onClosePanel) onClosePanel();
+      const projId =
+        res?.projectId ||
+        (notification.project && typeof notification.project === 'object'
+          ? notification.project._id || notification.project.id
+          : notification.project) ||
+        notification.projectId;
+      if (projId) navigate(`/app/projects/${projId}/overview`);
+    } catch (err) {
+      setInviteStatus(null);
+      const msg = err.response?.data?.message || err.message || 'Failed to accept invitation.';
+      addToast({ title: 'Invitation Error', message: msg, type: 'error' });
+    }
+  };
+
+  const handleDeclineInvite = async (e) => {
+    e.stopPropagation();
+    if (!invitationId || inviteStatus === 'loading') return;
+    setInviteStatus('loading');
+    try {
+      await memberService.declineInvitation(invitationId);
+      setInviteStatus('declined');
+      if (!isRead) markAsRead(notifId);
+      addToast({
+        title: 'Invitation Declined',
+        message: `Declined invitation to ${project.name}.`,
+        type: 'info',
+      });
+    } catch (err) {
+      setInviteStatus(null);
+      const msg = err.response?.data?.message || err.message || 'Failed to decline invitation.';
+      addToast({ title: 'Invitation Error', message: msg, type: 'error' });
+    }
   };
 
   const handleClick = (e) => {
@@ -250,6 +316,53 @@ export default function NotificationItem({ notification, compact = false, onClos
             {notification.type}
           </span>
         </div>
+
+        {isProjectInvite && inviteStatus !== 'accepted' && inviteStatus !== 'declined' && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.55rem' }}>
+            <button
+              type="button"
+              disabled={inviteStatus === 'loading'}
+              onClick={handleAcceptInvite}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                padding: '0.3rem 0.65rem',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid rgba(16, 185, 129, 0.4)',
+                backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                color: '#10b981',
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                cursor: inviteStatus === 'loading' ? 'not-allowed' : 'pointer',
+              }}
+            >
+              <Check size={12} />
+              <span>{inviteStatus === 'loading' ? 'Processing...' : 'Accept'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={inviteStatus === 'loading'}
+              onClick={handleDeclineInvite}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                padding: '0.3rem 0.65rem',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--border-default)',
+                backgroundColor: 'var(--bg-input)',
+                color: 'var(--text-secondary)',
+                fontSize: '0.75rem',
+                fontWeight: 500,
+                cursor: inviteStatus === 'loading' ? 'not-allowed' : 'pointer',
+              }}
+            >
+              <X size={12} />
+              <span>Decline</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Action Hover Options */}

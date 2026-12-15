@@ -1,8 +1,11 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import EmptyState from '../components/ui/EmptyState';
 import { MessageSquare } from 'lucide-react';
 
 export default function Messages() {
+  const navigate = useNavigate();
+
   return (
     <div style={{ maxWidth: '1000px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       <div>
@@ -16,10 +19,10 @@ export default function Messages() {
 
       <EmptyState
         icon={MessageSquare}
-        title="No messages yet"
-        description="Direct chat channels will open when team collaboration begins."
-        actionLabel="New message"
-        onAction={() => alert('Direct messaging will be available in Phase 12.')}
+        title="Direct messaging moved to Inbox"
+        description="Open Inbox to start 1-on-1 direct conversations or switch to a project chat room."
+        actionLabel="Open Inbox"
+        onAction={() => navigate('/app/inbox')}
       />
     </div>
   );

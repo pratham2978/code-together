@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Mail, ArrowRight } from 'lucide-react';
+import { Mail, ArrowRight, Sparkles } from 'lucide-react';
 import Input from '../ui/Input';
 import PasswordInput from './PasswordInput';
 import MotionButton from '../motion/MotionButton';
 import { useAuth } from '../../context/AuthContext';
 
 export default function LoginForm({ onSwitchToSignup, onInputFocus, onInputBlur }) {
-  const { login, updateUser } = useAuth();
+  const { login, demoLogin } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -69,6 +69,24 @@ export default function LoginForm({ onSwitchToSignup, onInputFocus, onInputBlur 
       }
     } catch (err) {
       setErrors({ form: err.message || 'Invalid credentials. Please try again.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDemoSignIn = async () => {
+    setSubmitting(true);
+    setMessage('');
+    setErrors({});
+
+    try {
+      const res = await demoLogin();
+      if (res.success) {
+        setMessage('Demo access granted! Connecting to workspace...');
+        navigate('/app/dashboard', { replace: true });
+      }
+    } catch (err) {
+      setErrors({ form: err.message || 'Demo sign-in failed. Please try again.' });
     } finally {
       setSubmitting(false);
     }
@@ -144,6 +162,18 @@ export default function LoginForm({ onSwitchToSignup, onInputFocus, onInputBlur 
           style={{ marginTop: '0.25rem' }}
         >
           {submitting ? 'AUTHENTICATING...' : 'SIGN IN'}
+        </MotionButton>
+
+        <MotionButton
+          variant="secondary"
+          size="lg"
+          icon={Sparkles}
+          type="button"
+          onClick={handleDemoSignIn}
+          disabled={submitting}
+          fullWidth
+        >
+          {submitting ? 'CONNECTING...' : 'DEMO SIGN IN'}
         </MotionButton>
 
         {/* OR Divider */}

@@ -106,25 +106,29 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
+  const persistAuthSession = useCallback((response) => {
+    const dataObj = response?.data || response;
+    const authUser = dataObj?.user || response?.user;
+    const receivedToken = dataObj?.token || response?.token;
+
+    if (receivedToken) {
+      localStorage.setItem('colabz_token', receivedToken);
+      setToken(receivedToken);
+    }
+    if (authUser) {
+      localStorage.setItem('colabz_user', JSON.stringify(authUser));
+      setUser(authUser);
+    }
+
+    return { success: true, user: authUser, token: receivedToken };
+  }, []);
+
   // Real Login Handler
   const login = useCallback(async (email, password) => {
     setLoading(true);
     try {
       const response = await authService.login(email, password);
-      const dataObj = response?.data || response;
-      const loggedInUser = dataObj?.user || response?.user;
-      const receivedToken = dataObj?.token || response?.token;
-
-      if (receivedToken) {
-        localStorage.setItem('colabz_token', receivedToken);
-        setToken(receivedToken);
-      }
-      if (loggedInUser) {
-        localStorage.setItem('colabz_user', JSON.stringify(loggedInUser));
-        setUser(loggedInUser);
-      }
-
-      return { success: true, user: loggedInUser, token: receivedToken };
+      return persistAuthSession(response);
     } catch (err) {
       const errorMessage =
         err.response?.data?.message || err.message || 'Invalid email or password';
@@ -132,7 +136,22 @@ export function AuthProvider({ children }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [persistAuthSession]);
+
+  // Demo Sign-In Handler
+  const demoLogin = useCallback(async () => {
+    setLoading(true);
+    try {
+      const response = await authService.demoLogin();
+      return persistAuthSession(response);
+    } catch (err) {
+      const errorMessage =
+        err.response?.data?.message || err.message || 'Demo sign-in failed';
+      throw new Error(errorMessage);
+    } finally {
+      setLoading(false);
+    }
+  }, [persistAuthSession]);
 
   // Real Signup Handler
   const signup = useCallback(async (nameOrData, username, email, password) => {
@@ -146,20 +165,7 @@ export function AuthProvider({ children }) {
       }
 
       const response = await authService.register(payload);
-      const dataObj = response?.data || response;
-      const newUser = dataObj?.user || response?.user;
-      const receivedToken = dataObj?.token || response?.token;
-
-      if (receivedToken) {
-        localStorage.setItem('colabz_token', receivedToken);
-        setToken(receivedToken);
-      }
-      if (newUser) {
-        localStorage.setItem('colabz_user', JSON.stringify(newUser));
-        setUser(newUser);
-      }
-
-      return { success: true, user: newUser, token: receivedToken };
+      return persistAuthSession(response);
     } catch (err) {
       const errorMessage =
         err.response?.data?.message ||
@@ -172,7 +178,7 @@ export function AuthProvider({ children }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [persistAuthSession]);
 
   // Sync / Update local user profile state
   const updateUser = useCallback((updatedUser) => {
@@ -214,6 +220,7 @@ export function AuthProvider({ children }) {
         isAuthenticated,
         loading,
         login,
+        demoLogin,
         signup,
         updateUser,
         logout,

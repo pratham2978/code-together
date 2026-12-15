@@ -1,6 +1,5 @@
-const { GoogleGenerativeAI } = require("@google/generative-ai");
-
-const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
+const DEFAULT_MODEL = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
 
 const SYSTEM_INSTRUCTION = `You are the AI Coding Assistant integrated into Colabz, a collaborative developer workspace combining GitHub repository collaboration with real-time team chat, tasks, issues, and voice/video calling.
 
@@ -13,62 +12,41 @@ Your role:
 - Be concise, accurate, professional, and friendly.`;
 
 /**
- * Normalizes and prepares conversation history strictly adhering to Gemini's API specification:
- * 1. Roles must map to 'user' or 'model'.
- * 2. The history array MUST begin with a 'user' turn.
- * 3. Roles must strictly alternate: 'user' -> 'model' -> 'user' -> 'model'.
- * 4. Since the pending prompt sent via chat.sendMessage() is from 'user', history must end on a 'model' turn.
- * 5. Caps recent history to a sliding window of maxTurns (default 6).
+ * Normalizes and prepares conversation history for Groq's OpenAI-compatible Chat Completions API.
  */
 const prepareHistory = (history = [], maxTurns = 6) => {
   if (!Array.isArray(history) || history.length === 0) return [];
 
-  // Step 1: Normalize roles and filter non-empty content
   const normalized = history
     .map((item) => {
       const rawRole = String(item.role || item.author || "").toLowerCase();
-      const role = rawRole === "assistant" || rawRole === "model" || rawRole === "bot" ? "model" : "user";
-      const text = String(item.text || item.content || "").trim();
-      return { role, text };
+      const role = rawRole === "assistant" || rawRole === "model" || rawRole === "bot" ? "assistant" : "user";
+      const content = String(item.text || item.content || "").trim();
+      return { role, content };
     })
-    .filter((item) => item.text.length > 0);
+    .filter((item) => item.content.length > 0);
 
   if (normalized.length === 0) return [];
 
-  // Step 2: Slice to recent turns (sliding window)
-  let windowed = normalized.slice(-maxTurns);
-
-  // Step 3: Ensure history begins with a 'user' turn (required by Gemini API)
+  const windowed = normalized.slice(-maxTurns);
   const firstUserIdx = windowed.findIndex((item) => item.role === "user");
-  if (firstUserIdx === -1) return []; // No user message available to start history
-  windowed = windowed.slice(firstUserIdx);
+  if (firstUserIdx === -1) return [];
 
-  // Step 4: Ensure strictly alternating roles (merge adjacent turns from the same role)
   const alternating = [];
-  for (const item of windowed) {
-    if (alternating.length === 0) {
-      alternating.push(item);
+  for (const item of windowed.slice(firstUserIdx)) {
+    const last = alternating[alternating.length - 1];
+    if (last && last.role === item.role) {
+      last.content += "\n\n" + item.content;
     } else {
-      const last = alternating[alternating.length - 1];
-      if (last.role === item.role) {
-        last.text += "\n\n" + item.text;
-      } else {
-        alternating.push(item);
-      }
+      alternating.push({ ...item });
     }
   }
 
-  // Step 5: Since chat.sendMessage() provides the next 'user' prompt,
-  // the pre-existing history must end with a 'model' turn.
   if (alternating.length > 0 && alternating[alternating.length - 1].role === "user") {
     alternating.pop();
   }
 
-  // Step 6: Map to Gemini SDK parts format
-  return alternating.map((item) => ({
-    role: item.role,
-    parts: [{ text: item.text }],
-  }));
+  return alternating;
 };
 
 /**
@@ -107,7 +85,7 @@ const buildPromptWithContext = ({ prompt, codeSnippet, errorSnippet, actionType,
 };
 
 /**
- * Generates an AI response using Google Gemini API or provides a helpful fallback if API key is not yet configured.
+ * Generates an AI response using Groq API or provides a helpful fallback if API key is not yet configured.
  */
 const generateAiResponse = async ({
   prompt,
@@ -117,7 +95,8 @@ const generateAiResponse = async ({
   projectContext = "",
   history = [],
 }) => {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GROQ_API_KEY;
+  const modelName = process.env.GROQ_MODEL || DEFAULT_MODEL;
 
   const fullPrompt = buildPromptWithContext({
     prompt,
@@ -127,56 +106,61 @@ const generateAiResponse = async ({
     projectContext,
   });
 
-  // If no Gemini API key is configured yet, provide a clear, helpful response
-  if (!apiKey || apiKey === "your_gemini_api_key_here" || apiKey.trim() === "") {
+  // If no Groq API key is configured yet, provide a clear, helpful response
+  if (!apiKey || apiKey === "your_groq_api_key_here" || apiKey.trim() === "") {
     return {
       text: `### 💡 Colabz AI Assistant (Setup Notice)\n\n` +
         `The AI assistant backend is **operational and ready**!\n\n` +
-        `To enable live responses from Google Gemini:\n` +
+        `To enable live responses from Groq:\n` +
         `1. Open the backend \`.env\` file.\n` +
-        `2. Add your Gemini API key: \`GEMINI_API_KEY=your_actual_key\`\n` +
+        `2. Add your Groq API key: \`GROQ_API_KEY=your_actual_key\`\n` +
         `3. Restart the server.\n\n` +
         `> **Query received**: "${prompt || actionType}"\n` +
         (codeSnippet ? `> **Code analyzed**: \`${codeSnippet.slice(0, 60)}...\`\n` : "") +
-        `*(Once the API key is placed in .env, Gemini will stream full intelligent code explanations, debugging, and fixes).*`,
+        `*(Once the API key is placed in .env, Groq will provide intelligent code explanations, debugging, and fixes).*`,
       isFallback: true,
-      model: DEFAULT_MODEL,
+      model: modelName,
     };
   }
 
   try {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({
-      model: DEFAULT_MODEL,
-      systemInstruction: SYSTEM_INSTRUCTION,
+    const formattedHistory = prepareHistory(history);
+    const messages = [
+      { role: "system", content: SYSTEM_INSTRUCTION },
+      ...formattedHistory,
+      { role: "user", content: fullPrompt },
+    ];
+
+    const response = await fetch(GROQ_API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey.trim()}`,
+      },
+      body: JSON.stringify({
+        model: modelName,
+        messages,
+      }),
     });
 
-    const formattedHistory = prepareHistory(history);
-
-    // If conversation history exists, use multi-turn chat
-    if (formattedHistory.length > 0) {
-      const chat = model.startChat({
-        history: formattedHistory,
-      });
-      const result = await chat.sendMessage(fullPrompt);
-      const response = await result.response;
-      return {
-        text: response.text(),
-        isFallback: false,
-        model: DEFAULT_MODEL,
-      };
-    } else {
-      // Single turn generation
-      const result = await model.generateContent(fullPrompt);
-      const response = await result.response;
-      return {
-        text: response.text(),
-        isFallback: false,
-        model: DEFAULT_MODEL,
-      };
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const errMsg = data?.error?.message || `Groq API request failed with status ${response.status}`;
+      throw new Error(errMsg);
     }
+
+    const replyText = data?.choices?.[0]?.message?.content;
+    if (!replyText) {
+      throw new Error("Groq API returned an empty response.");
+    }
+
+    return {
+      text: replyText,
+      isFallback: false,
+      model: modelName,
+    };
   } catch (error) {
-    console.error("Gemini API Error:", error.message);
+    console.error("Groq API Error:", error.message);
     throw new Error(`AI Service Error: ${error.message}`);
   }
 };

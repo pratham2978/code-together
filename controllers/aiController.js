@@ -114,17 +114,17 @@ const handleChat = async (req, res) => {
  * Route: GET /api/ai/status
  */
 const getAiStatus = (req, res) => {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GROQ_API_KEY;
   const isConfigured = Boolean(
-    apiKey && apiKey.trim() !== "" && apiKey !== "your_gemini_api_key_here"
+    apiKey && apiKey.trim() !== "" && apiKey !== "your_groq_api_key_here"
   );
 
   return sendSuccess(
     res,
     {
-      service: "Google Gemini",
+      service: "Groq",
       configured: isConfigured,
-      model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
+      model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
     },
     200,
     "AI Service Status"

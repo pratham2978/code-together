@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const { seedDemoWorkspace } = require("../services/demoSeedService");
 const { sendSuccess, sendError } = require("../utils/apiResponse");
 
 /**
@@ -446,9 +447,54 @@ const handleGitHubCallback = async (req, res, next) => {
   }
 };
 
+/**
+ * Sign in as a demo user (creates demo user if missing)
+ * Route: POST /api/auth/demo
+ */
+const demoLogin = async (req, res, next) => {
+  try {
+    const demoEmail = "demo@colabz.dev";
+    let user = await User.findOne({ email: demoEmail });
+
+    if (!user) {
+      user = await User.create({
+        name: "Demo Developer",
+        username: "demo",
+        email: demoEmail,
+        password: "DemoUser@2026",
+        bio: "Exploring Colabz collaborative workspace",
+        skills: ["JavaScript", "React", "Node.js"],
+        isOnline: true,
+      });
+    } else {
+      user.isOnline = true;
+      user.lastSeen = new Date();
+      await user.save();
+    }
+
+    // Seed a starter project with sample files, tasks, issues, and chat if missing
+    await seedDemoWorkspace(user);
+
+    const token = generateToken(user);
+
+    return sendSuccess(
+      res,
+      {
+        user: formatUserResponse(user, "OWNER"),
+        token,
+      },
+      200,
+      "Demo sign-in successful"
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   registerUser,
   loginUser,
+  demoLogin,
   getMe,
   logoutUser,
   initiateGitHubAuth,

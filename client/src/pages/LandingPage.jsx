@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import LandingNavbar from '../components/navigation/LandingNavbar';
 import HeroSection from '../components/hero/HeroSection';
 import HowItWorksSection from '../components/sections/HowItWorksSection';
@@ -13,6 +14,8 @@ import { ScrollProgressBar } from '../components/motion/ScrollEffects';
 
 export default function LandingPage() {
   const navigate = useNavigate();
+  const { demoLogin } = useAuth();
+  const [demoLoading, setDemoLoading] = useState(false);
 
   const handleStartBuilding = () => {
     navigate('/signup');
@@ -20,6 +23,21 @@ export default function LandingPage() {
 
   const handleSignIn = () => {
     navigate('/login');
+  };
+
+  const handleDemoSignIn = async () => {
+    if (demoLoading) return;
+    setDemoLoading(true);
+    try {
+      const res = await demoLogin();
+      if (res?.success) {
+        navigate('/app/dashboard', { replace: true });
+      }
+    } catch {
+      navigate('/login');
+    } finally {
+      setDemoLoading(false);
+    }
   };
 
   const handleExplore = () => {
@@ -31,7 +49,12 @@ export default function LandingPage() {
     <SmoothScrollProvider>
       <PageTransition>
         <div className="bg-tech-grid" style={{ minHeight: '100vh', width: '100%' }}>
-          <LandingNavbar onStartBuilding={handleStartBuilding} onSignIn={handleSignIn} />
+          <LandingNavbar
+            onStartBuilding={handleStartBuilding}
+            onSignIn={handleSignIn}
+            onDemoSignIn={handleDemoSignIn}
+            demoLoading={demoLoading}
+          />
           
           <main style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <HeroSection onStartBuilding={handleStartBuilding} onExplore={handleExplore} />

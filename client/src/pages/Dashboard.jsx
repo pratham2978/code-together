@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
-import { FolderGit2, Plus, ArrowRight, Clock, Inbox, Mail } from 'lucide-react';
+import { FolderGit2, Plus, ArrowRight, Clock, Inbox, Mail, Bell, Settings, Command } from 'lucide-react';
 import { useProjects } from '../context/ProjectContext';
 import { useAuth } from '../context/AuthContext';
 import { useNotificationContext } from '../context/NotificationContext';
@@ -83,6 +83,35 @@ export default function Dashboard() {
         <button onClick={openCreateProject} className="clb-btn clb-btn-primary">
           <Plus size={15} />
           Create project
+        </button>
+      </div>
+
+      {/* Quick Actions for Everyday Navigation */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
+        {[
+          { label: 'All Projects', icon: FolderGit2, to: '/app/projects' },
+          { label: 'Inbox & DMs', icon: Inbox, to: '/app/inbox' },
+          { label: 'Notifications', icon: Bell, to: '/app/notifications' },
+          { label: 'Settings', icon: Settings, to: '/app/settings' },
+        ].map((item) => (
+          <button
+            key={item.to}
+            onClick={() => navigate(item.to)}
+            className="clb-btn clb-btn-secondary"
+            style={{ padding: '0.45rem 0.85rem', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
+          >
+            <item.icon size={14} />
+            <span>{item.label}</span>
+          </button>
+        ))}
+        <button
+          onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))}
+          className="clb-btn clb-btn-secondary"
+          style={{ padding: '0.45rem 0.85rem', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '0.45rem', marginLeft: 'auto' }}
+          title="Open Command Palette"
+        >
+          <Command size={14} />
+          <span>Quick Jump (Ctrl+K)</span>
         </button>
       </div>
 

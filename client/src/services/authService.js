@@ -27,6 +27,14 @@ export const authService = {
   },
 
   /**
+   * Sign in with the built-in demo account
+   */
+  async demoLogin() {
+    const response = await api.post('/api/auth/demo');
+    return response.data;
+  },
+
+  /**
    * Get current authenticated user profile
    */
   async getMe() {

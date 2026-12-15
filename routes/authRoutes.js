@@ -2,6 +2,7 @@ const express = require("express");
 const {
   registerUser,
   loginUser,
+  demoLogin,
   getMe,
   logoutUser,
   initiateGitHubAuth,
@@ -23,6 +24,7 @@ const authLimiter = rateLimit({
 
 router.post("/register", authLimiter, validate(registerValidator), registerUser);
 router.post("/login", authLimiter, validate(loginValidator), loginUser);
+router.post("/demo", authLimiter, demoLogin);
 router.get("/me", protect, getMe);
 router.post("/logout", logoutUser);
 

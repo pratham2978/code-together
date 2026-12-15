@@ -42,6 +42,8 @@ function validateEnv() {
     MONGO_URI: process.env.MONGO_URI,
     JWT_SECRET: process.env.JWT_SECRET,
     CLIENT_URL: process.env.CLIENT_URL || "http://localhost:5173",
+    GROQ_API_KEY: process.env.GROQ_API_KEY || "",
+    GROQ_MODEL: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
     GEMINI_API_KEY: process.env.GEMINI_API_KEY || "",
     GEMINI_MODEL: process.env.GEMINI_MODEL || "gemini-3.8-flash",
     GITHUB_CLIENT_ID: process.env.GITHUB_CLIENT_ID || "",

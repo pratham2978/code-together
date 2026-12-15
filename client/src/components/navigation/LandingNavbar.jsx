@@ -9,7 +9,7 @@ import MotionButton from '../motion/MotionButton';
  * - Glassmorphic backdrop-blur & border transition on scroll
  * - Auto-hides on scroll down, reappears immediately on scroll up
  */
-export default function LandingNavbar({ onStartBuilding, onSignIn }) {
+export default function LandingNavbar({ onStartBuilding, onSignIn, onDemoSignIn, demoLoading }) {
   const [scrolled, setScrolled] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
   const lastScrollYRef = useRef(0);
@@ -105,6 +105,9 @@ export default function LandingNavbar({ onStartBuilding, onSignIn }) {
 
       {/* Right Actions */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+        <MotionButton variant="secondary" size="sm" onClick={onDemoSignIn} disabled={demoLoading}>
+          {demoLoading ? 'Signing in...' : 'Demo Sign in'}
+        </MotionButton>
         <MotionButton variant="secondary" size="sm" onClick={onSignIn}>
           Sign in
         </MotionButton>

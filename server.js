@@ -1,5 +1,7 @@
 const express = require("express");
 const http = require("http");
+const path = require("path");
+const fs = require("fs");
 const cors = require("cors");
 const helmet = require("helmet");
 const mongoose = require("mongoose");
@@ -39,6 +41,7 @@ app.use(
 const allowedOrigins = [
   CLIENT_URL,
   CLIENT_URL.replace(/\/+$/, ""),
+  process.env.RENDER_EXTERNAL_URL,
   "http://localhost:5173",
   "http://localhost:3000",
   "http://127.0.0.1:5173",
@@ -100,6 +103,16 @@ app.use("/api/invitations", userInvitationRouter);
 app.use("/api/messages", messageRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/ai", aiRoutes);
+
+// Serve built React client in production
+const clientDistPath = path.join(__dirname, "client", "dist");
+if (fs.existsSync(clientDistPath)) {
+  app.use(express.static(clientDistPath));
+  app.get("*", (req, res, next) => {
+    if (req.path.startsWith("/api") || req.path.startsWith("/socket.io")) return next();
+    res.sendFile(path.join(clientDistPath, "index.html"));
+  });
+}
 
 // Error Handling Middlewares
 app.use(notFoundMiddleware);
